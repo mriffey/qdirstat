@@ -6,3 +6,4 @@ qrc_icons.cpp
 .moc
 heaptrack*.zst
 qdirstat.pot
+QDirStat.app

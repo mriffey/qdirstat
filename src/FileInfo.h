@@ -396,6 +396,20 @@ namespace QDirStat
 	virtual int totalFiles() { return 0; }
 
 	/**
+	 * Returns the total number of online-only files in this subtree,
+	 * excluding this item. See also isOnlineOnly().
+	 * Derived classes that have children should overwrite this.
+	 **/
+	virtual int totalOnlineOnlyFiles() { return 0; }
+
+	/**
+	 * Returns the total number of files in this subtree that have content
+	 * on the local disk, excluding this item. See also hasLocalContent().
+	 * Derived classes that have children should overwrite this.
+	 **/
+	virtual int totalLocalContentFiles() { return 0; }
+
+	/**
 	 * Returns the total number of non-directory items in this subtree,
 	 * excluding this item.
 	 * Derived classes that have children should overwrite this.
@@ -530,6 +544,9 @@ namespace QDirStat
 	 * This is determined heuristically from the nearest DirInfo parent: If
 	 * it has blocks() > 0 and size() > 0, we can safely assume that the
 	 * filesystem does report the number of blocks.
+	 *
+	 * On macOS, directories on APFS and HFS+ always have 0 blocks, so
+	 * there this also checks the filesystem type.
 	 **/
 	bool filesystemCanReportBlocks() const;
 
@@ -811,6 +828,22 @@ namespace QDirStat
 	bool isSparseFile() const { return _isSparseFile; }
 
 	/**
+	 * Returns true if this is an "online-only" file of a cloud storage
+	 * like Dropbox, i.e. if its content was not on the local disk when it
+	 * was read. This is supported only on macOS.
+	 *
+	 * For a directory, this returns true if there are online-only files
+	 * anywhere in its subtree, but no files with local content.
+	 **/
+	virtual bool isOnlineOnly() { return _isOnlineOnly; }
+
+	/**
+	 * Returns true if this is a file with content on the local disk.
+	 * This ignores files that belong to the Finder like .DS_Store.
+	 **/
+	bool hasLocalContent() const;
+
+	/**
 	 * Returns true if this FileInfo was read from a cache file.
 	 **/
 	bool isCached() const;
@@ -961,6 +994,7 @@ namespace QDirStat
 	bool		_isLocalFile   :1;	// flag: local or remote file?
 	bool		_isSparseFile  :1;	// (cache) flag: sparse file (file with "holes")?
 	bool		_isIgnored     :1;	// flag: ignored by rule?
+	bool		_isOnlineOnly  :1;	// flag: file content only in the cloud?
         bool            _hasUidGidPerm :1;      // flag: has UID / GID / permissions?
 	dev_t		_device;		// device this object resides on
 	mode_t		_mode;			// file permissions + object type

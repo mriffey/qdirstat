@@ -782,6 +782,28 @@
     <string notr="true">Del</string>
    </property>
   </action>
+  <action name="actionMakeOnlineOnly">
+   <property name="enabled">
+    <bool>false</bool>
+   </property>
+   <property name="text">
+    <string>Dropbox: Make &amp;Online-Only</string>
+   </property>
+   <property name="toolTip">
+    <string>Remove the local copy of the selected files. They stay in Dropbox.</string>
+   </property>
+  </action>
+  <action name="actionMakeAvailableOffline">
+   <property name="enabled">
+    <bool>false</bool>
+   </property>
+   <property name="text">
+    <string>Dropbox: Make A&amp;vailable Offline</string>
+   </property>
+   <property name="toolTip">
+    <string>Download the selected files from Dropbox and keep them on this disk.</string>
+   </property>
+  </action>
   <action name="actionDumpSelection">
    <property name="text">
     <string>Dump Selection to Log</string>

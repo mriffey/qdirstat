@@ -18,6 +18,7 @@
 #include "PercentBar.h"
 #include "SizeColDelegate.h"
 #include "HeaderTweaker.h"
+#include "NameColDelegate.h"
 #include "DirTree.h"
 #include "FormatUtil.h"
 #include "Exception.h"
@@ -37,6 +38,10 @@ DirTreeView::DirTreeView( QWidget * parent ):
     _sizeColDelegate = new SizeColDelegate( this );
     CHECK_NEW( _sizeColDelegate );
     setItemDelegateForColumn( SizeCol, _sizeColDelegate );
+
+    _nameColDelegate = new NameColDelegate( this );
+    CHECK_NEW( _nameColDelegate );
+    setItemDelegateForColumn( NameCol, _nameColDelegate );
 
     setRootIsDecorated( true );
     setSortingEnabled( true );
@@ -107,6 +112,13 @@ void DirTreeView::actionContextMenu( const QPoint & pos, FileInfo * item )
     // Intentionally adding unconditionally, even if disabled
     ActionManager::instance()->addActions( &menu, actions );
 
+
+    // Dropbox actions; those are enabled only for Dropbox files on macOS
+
+    ActionManager::instance()->addEnabledActions( &menu,
+						  QStringList()
+						  << "actionMakeOnlineOnly"
+						  << "actionMakeAvailableOffline" );
 
     // User-defined cleanups
 

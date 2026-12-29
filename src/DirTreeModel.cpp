@@ -461,6 +461,15 @@ QVariant DirTreeModel::data( const QModelIndex & index, int role ) const
 	case RawDataRole: // Send raw data to our item delegate (the PercentBarDelegate)
 	    return columnRawData( item, col );
 
+	case OnlineOnlyRole: // For the cloud icon in the NameColDelegate
+	    return col == NameCol && item->isOnlineOnly();
+
+	case Qt::ToolTipRole:
+	    if ( col == NameCol && item->isOnlineOnly() )
+		return tr( "Online-only: The content is not on this disk" );
+
+	    return QVariant();
+
 	default:
 	    return QVariant();
     }

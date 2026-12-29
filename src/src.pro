@@ -54,6 +54,7 @@ SOURCES	  = main.cpp			\
 	    Cleanup.cpp			\
 	    CleanupCollection.cpp	\
 	    CleanupConfigPage.cpp	\
+	    CloudFileJob.cpp		\
 	    ConfigDialog.cpp		\
 	    DataColumns.cpp		\
 	    DebugHelpers.cpp		\
@@ -115,6 +116,7 @@ SOURCES	  = main.cpp			\
 	    MimeCategory.cpp		\
 	    MimeCategoryConfigPage.cpp	\
 	    MountPoints.cpp		\
+	    NameColDelegate.cpp		\
 	    OpenDirDialog.cpp		\
 	    OpenPkgDialog.cpp		\
 	    OutputWindow.cpp		\
@@ -164,6 +166,8 @@ HEADERS	  =				\
 	    Cleanup.h			\
 	    CleanupCollection.h		\
 	    CleanupConfigPage.h		\
+	    CloudFileJob.h		\
+	    CloudFiles.h		\
 	    ConfigDialog.h		\
 	    DataColumns.h		\
 	    DebugHelpers.h		\
@@ -214,6 +218,7 @@ HEADERS	  =				\
 	    MimeCategory.h		\
 	    MimeCategoryConfigPage.h	\
 	    MountPoints.h		\
+	    NameColDelegate.h		\
 	    OpenDirDialog.h		\
 	    OpenPkgDialog.h		\
 	    OutputWindow.h		\
@@ -286,6 +291,18 @@ FORMS	  = main-window.ui		   \
 
 
 
+# Online / offline state of cloud storage files (Dropbox)
+
+macx {
+    OBJECTIVE_SOURCES  += CloudFiles_mac.mm
+    QMAKE_OBJECTIVE_CFLAGS += -fobjc-arc
+    LIBS	       += -framework Foundation
+}
+else {
+    SOURCES	       += CloudFiles.cpp
+}
+
+
 RESOURCES = icons.qrc
 
 desktop.files	= *.desktop
@@ -296,6 +313,11 @@ icons.path	= $$INSTALL_PREFIX/share/icons/hicolor/scalable/apps
 
 
 mac:ICON	= icons/qdirstat.icns
+
+macx {
+    TARGET	       = QDirStat
+    QMAKE_INFO_PLIST   = ../macos/Info.plist
+}
 
 # Regenerate this from the .png file with
 #   sudo apt install icnsutils

@@ -12,6 +12,7 @@
 #include <time.h>       // gmtime()
 
 #include <QDateTime>
+#include <QHash>
 
 #include "FileInfo.h"
 #include "DirInfo.h"
@@ -25,6 +26,12 @@
 #include "Exception.h"
 #include "BrokenLibc.h"     // ALLPERMS
 
+#ifdef Q_OS_MACOS
+#  include <string.h>       // strcmp()
+#  include <sys/param.h>
+#  include <sys/mount.h>    // statfs()
+#endif
+
 // Some filesystems (NTFS seems to be among them) may handle block fragments
 // well. Don't report files as "sparse" files if the block size is only a few
 // bytes less than the byte size - it may be due to intelligent fragment
@@ -36,6 +43,39 @@ using namespace QDirStat;
 
 
 bool FileInfo::_ignoreHardLinks = false;
+
+
+#ifdef Q_OS_MACOS
+
+/**
+ * Return 'true' if 'dir' is on an APFS or HFS+ filesystem.
+ *
+ * Those filesystems report correct block counts for files, but always 0
+ * blocks for directories. The result is cached for each device.
+ **/
+static bool isOnMacFilesystem( const FileInfo * dir )
+{
+    static QHash<dev_t, bool> cache;
+
+    QHash<dev_t, bool>::const_iterator it = cache.constFind( dir->device() );
+
+    if ( it != cache.constEnd() )
+	return it.value();
+
+    struct statfs fsInfo;
+
+    if ( statfs( dir->path().toUtf8(), &fsInfo ) != 0 )
+	return false;		// Unknown. Don't cache this.
+
+    bool result = strcmp( fsInfo.f_fstypename, "apfs" ) == 0 ||
+		  strcmp( fsInfo.f_fstypename, "hfs"  ) == 0;
+
+    cache.insert( dir->device(), result );
+
+    return result;
+}
+
+#endif
 
 
 FileInfo::FileInfo( DirTree    * tree,
@@ -52,6 +92,7 @@ FileInfo::FileInfo( DirTree    * tree,
     _isLocalFile   = true;
     _isSparseFile  = false;
     _isIgnored	   = false;
+    _isOnlineOnly  = false;
     _hasUidGidPerm = false;
     _name	   = name ? name : "";
     _device	   = 0;
@@ -86,6 +127,7 @@ FileInfo::FileInfo( const QString & filenameWithoutPath,
 
     _isLocalFile   = true;
     _isIgnored	   = false;
+    _isOnlineOnly  = false;
     _hasUidGidPerm = true;
     _name	   = filenameWithoutPath;
 
@@ -111,9 +153,22 @@ FileInfo::FileInfo( const QString & filenameWithoutPath,
 	_size		= statInfo->st_size;
 	_blocks		= statInfo->st_blocks;
 
+#ifdef Q_OS_MACOS
+	_isOnlineOnly	= isFile() && ( statInfo->st_flags & SF_DATALESS );
+#endif
+
+	bool noBlocksUsed = false;
+
 	if ( _blocks == 0 && _size > 0 )
 	{
-	    if ( ! filesystemCanReportBlocks() )
+	    if ( filesystemCanReportBlocks() )
+	    {
+		// The content is really not on this disk. This is normal for
+		// "online-only" files of cloud storage like Dropbox on macOS.
+
+		noBlocksUsed = true;
+	    }
+	    else
 	    {
 		_allocatedSize = _size;
 
@@ -131,7 +186,8 @@ FileInfo::FileInfo( const QString & filenameWithoutPath,
 
 	_isSparseFile	= isFile()
 	    && _blocks >= 0
-	    && _allocatedSize + FRAGMENT_SIZE < _size; // allow for intelligent fragment handling
+	    && ( noBlocksUsed ||
+		 _allocatedSize + FRAGMENT_SIZE < _size ); // allow for intelligent fragment handling
 
 #if 0
 	if ( _isSparseFile )
@@ -178,6 +234,7 @@ FileInfo::FileInfo( DirTree *	    tree,
     _name	   = filenameWithoutPath;
     _isLocalFile   = true;
     _isIgnored	   = false;
+    _isOnlineOnly  = false;
     _hasUidGidPerm = withUidGidPerm;
     _device	   = 0;
     _mode	   = mode;
@@ -264,6 +321,18 @@ FileSize FileInfo::allocatedSize() const
 	sz /= _links;
 
     return sz;
+}
+
+
+bool FileInfo::hasLocalContent() const
+{
+    if ( ! isFile() || _isOnlineOnly || _size == 0 )
+	return false;
+
+    // The Finder creates those files in any directory, and cloud storage
+    // clients don't upload them.
+
+    return _name != ".DS_Store" && _name != "Icon\r";
 }
 
 
@@ -687,7 +756,14 @@ bool FileInfo::filesystemCanReportBlocks() const
 
     // A real directory never has a size == 0, so we can skip this check.
 
-    return dir->blocks() > 0;
+    if ( dir->blocks() > 0 )
+	return true;
+
+#ifdef Q_OS_MACOS
+    return isOnMacFilesystem( dir );
+#else
+    return false;
+#endif
 }
 
 

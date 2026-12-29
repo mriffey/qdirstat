@@ -127,6 +127,27 @@ namespace QDirStat
 	virtual int totalFiles() Q_DECL_OVERRIDE;
 
 	/**
+	 * Returns the total number of online-only files in this subtree.
+	 *
+	 * Reimplemented - inherited from FileInfo.
+	 **/
+	virtual int totalOnlineOnlyFiles() Q_DECL_OVERRIDE;
+
+	/**
+	 * Returns the total number of files with local content in this subtree.
+	 *
+	 * Reimplemented - inherited from FileInfo.
+	 **/
+	virtual int totalLocalContentFiles() Q_DECL_OVERRIDE;
+
+	/**
+	 * Returns true if all content in this subtree is online-only.
+	 *
+	 * Reimplemented - inherited from FileInfo.
+	 **/
+	virtual bool isOnlineOnly() Q_DECL_OVERRIDE;
+
+	/**
 	 * Returns the total number of non-directory items in this subtree,
 	 * excluding this item.
 	 *
@@ -615,6 +636,8 @@ namespace QDirStat
 	int		_totalItems;
 	int		_totalSubDirs;
 	int		_totalFiles;
+	int		_totalOnlineOnlyFiles;
+	int		_totalLocalContentFiles;
 	int		_totalIgnoredItems;
 	int		_totalUnignoredItems;
 	int		_directChildrenCount;

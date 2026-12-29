@@ -802,6 +802,13 @@ void TreemapTile::contextMenuEvent( QGraphicsSceneContextMenuEvent * event )
 
 
 
+    // Dropbox actions; those are enabled only for Dropbox files on macOS
+
+    ActionManager::instance()->addEnabledActions( &menu,
+						  QStringList()
+						  << "actionMakeOnlineOnly"
+						  << "actionMakeAvailableOffline" );
+
     // User-defined cleanups
 
     if ( _parentView->cleanupCollection() )

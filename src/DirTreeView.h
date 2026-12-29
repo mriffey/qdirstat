@@ -18,6 +18,7 @@ class QAction;
 namespace QDirStat
 {
     class DirTreePercentBarDelegate;
+    class NameColDelegate;
     class SizeColDelegate;
     class HeaderTweaker;
     class SelectionModelProxy;
@@ -153,6 +154,7 @@ namespace QDirStat
 
 	DirTreePercentBarDelegate * _percentBarDelegate;
         SizeColDelegate *           _sizeColDelegate;
+        NameColDelegate *           _nameColDelegate;
 	HeaderTweaker *             _headerTweaker;
 	CleanupCollection *         _cleanupCollection;
 

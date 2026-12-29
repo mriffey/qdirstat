@@ -22,6 +22,8 @@
 #include "BusyPopup.h"
 #include "CleanupCollection.h"
 #include "CleanupConfigPage.h"
+#include "CloudFileJob.h"
+#include "CloudFiles.h"
 #include "ConfigDialog.h"
 #include "DataColumns.h"
 #include "DebugHelpers.h"
@@ -208,6 +210,10 @@ void MainWindow::platformSpecificSetupMacOSX()
     _ui->menuFile->insertAction   ( firstFileAction, _ui->actionNewInstance );
     _ui->menuFile->insertSeparator( firstFileAction );
 
+    // The same for the Dropbox actions: They are supported only on macOS.
+
+    _ui->menuEdit->insertAction( _ui->actionFindFiles, _ui->actionMakeOnlineOnly       );
+    _ui->menuEdit->insertAction( _ui->actionFindFiles, _ui->actionMakeAvailableOffline );
 }
 
 void MainWindow::checkPkgManagerSupport()
@@ -340,6 +346,8 @@ void MainWindow::updateActions()
     _ui->actionContinueReadingAtMountPoint->setEnabled( oneDirSelected && sel->isMountPoint() );
     _ui->actionReadExcludedDirectory->setEnabled      ( oneDirSelected && sel->isExcluded()   );
 
+    updateCloudActions( selectedItems, reading );
+
     bool nothingOrOneDirInfo = selectedItems.isEmpty() || ( selSize == 1 && sel->isDirInfo() );
     // Notice that DotEntry, PkgInfo, Attic also inherit DirInfo
 
@@ -355,6 +363,40 @@ void MainWindow::updateActions()
     _ui->actionTreemapRebuild->setEnabled  ( showingTreemap );
 
     _historyButtons->updateActions();
+}
+
+
+void MainWindow::updateCloudActions( const FileInfoSet & selectedItems, bool reading )
+{
+    bool enabled = ! reading && ! selectedItems.isEmpty() && ! app()->restrictedMode();
+    bool haveLocalFile = false;
+    QSet<FileInfo *> dropboxDirs;
+
+    foreach ( FileInfo * item, selectedItems )
+    {
+	if ( ! enabled )
+	    break;
+
+	if ( ! item->isFile() )
+	{
+	    enabled = false;
+	    break;
+	}
+
+	QString path = item->path();
+
+	if ( ! dropboxDirs.contains( item->parent() ) )
+	{
+	    enabled = CloudFiles::isDropboxFile( path );
+	    dropboxDirs << item->parent();
+	}
+
+	if ( ! haveLocalFile && item->rawByteSize() > 0 )
+	    haveLocalFile = ! CloudFiles::isOnlineOnly( path );
+    }
+
+    _ui->actionMakeOnlineOnly->setEnabled( enabled && haveLocalFile );
+    _ui->actionMakeAvailableOffline->setEnabled( enabled );
 }
 
 
@@ -1196,6 +1238,139 @@ void MainWindow::moveToTrash()
     }
 
     outputWindow->noMoreProcesses();
+}
+
+
+void MainWindow::makeOnlineOnly()
+{
+    startCloudFileJob( true );
+}
+
+
+void MainWindow::makeAvailableOffline()
+{
+    startCloudFileJob( false );
+}
+
+
+void MainWindow::startCloudFileJob( bool onlineOnly )
+{
+    QStringList paths;
+
+    foreach ( FileInfo * item, app()->selectionModel()->selectedItems() )
+    {
+	if ( ! item->isFile() )
+	    continue;
+
+	QString path = item->path();
+
+	// Empty files and files that are already online-only have no content
+	// on the local disk that could be removed.
+
+	if ( onlineOnly && ( item->rawByteSize() == 0 || CloudFiles::isOnlineOnly( path ) ) )
+	    continue;
+
+	paths << path;
+    }
+
+    if ( paths.isEmpty() )
+	return;
+
+    CloudFileJob * job = new CloudFileJob( paths, onlineOnly, this );
+    CHECK_NEW( job );
+
+    connect( job,  &CloudFileJob::finished,
+	     this, &MainWindow::cloudFileJobFinished );
+
+    connect( job, &CloudFileJob::progress,
+	     this, [this, onlineOnly]( int done, int total )
+	     {
+		 showProgress( onlineOnly ?
+			       tr( "Dropbox: %1 of %2 files are online-only"	   ).arg( done ).arg( total ) :
+			       tr( "Dropbox: %1 of %2 files are available offline" ).arg( done ).arg( total ) );
+	     } );
+
+    // No timeout for this message: A download may take a long time
+
+    _ui->statusBar->showMessage( onlineOnly ?
+				 tr( "Dropbox: Making %1 files online-only..." ).arg( paths.size() ) :
+				 tr( "Dropbox: Downloading %1 files..."	       ).arg( paths.size() ) );
+    job->start();
+}
+
+
+void MainWindow::cloudFileJobFinished( CloudFileJob *	   job,
+				       const QStringList & pending,
+				       const QStringList & errors )
+{
+    int total = job->paths().size();
+    int done  = total - pending.size();
+
+    if ( done > 0 )
+	refreshParents( job->paths() );
+
+    if ( pending.isEmpty() && errors.isEmpty() )
+    {
+	showProgress( job->onlineOnly() ?
+		      tr( "Dropbox: %1 files are now online-only"	).arg( total ) :
+		      tr( "Dropbox: %1 files are now available offline" ).arg( total ) );
+	return;
+    }
+
+    QString text = job->onlineOnly() ?
+	tr( "%1 of %2 files are now online-only."	).arg( done ).arg( total ) :
+	tr( "%1 of %2 files are now available offline." ).arg( done ).arg( total );
+
+    if ( errors.isEmpty() )
+    {
+	text += "\n\n" + tr( "Dropbox accepted the request, but it is not finished for all files."
+			     " Use \"Refresh Selected\" later to see the current state." );
+    }
+
+    QMessageBox * box = new QMessageBox( QMessageBox::Warning, tr( "Dropbox" ), text,
+					 QMessageBox::Ok, this );
+    CHECK_NEW( box );
+
+    box->setAttribute( Qt::WA_DeleteOnClose );
+    box->setDetailedText( ( errors.isEmpty() ? pending : errors ).join( "\n" ) );
+    box->open();
+}
+
+
+void MainWindow::refreshParents( const QStringList & paths )
+{
+    if ( app()->dirTree()->isBusy() )
+    {
+	// Wait until reading is finished: A refresh would delete directories
+	// that are being read right now.
+
+	QTimer::singleShot( 1000, this, [this, paths]() { refreshParents( paths ); } );
+	return;
+    }
+
+    // The tree might have changed since the paths were collected, so locate
+    // all items again.
+
+    FileInfoSet items;
+
+    foreach ( const QString & path, paths )
+    {
+	FileInfo * item = app()->dirTree()->locate( path );
+
+	if ( item )
+	    items << item;
+    }
+
+    if ( items.isEmpty() )
+	return;
+
+    FileInfo * current = app()->selectionModel()->currentItem();
+    _futureSelection.set( current ? current : items.first() );
+
+    FileInfoSet refreshSet = Refresher::parents( items );
+    app()->selectionModel()->prepareRefresh( refreshSet );
+    app()->dirTree()->refresh( refreshSet );
+    updateActions();
 }
 
 

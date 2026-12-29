@@ -37,8 +37,10 @@ class QMenu;
 
 namespace QDirStat
 {
+    class CloudFileJob;
     class ConfigDialog;
     class FileInfo;
+    class FileInfoSet;
     class DiscoverActions;
     class PkgManager;
     class UnpkgSettings;
@@ -199,6 +201,25 @@ public slots:
      * Move the selected items to the trash bin.
      **/
     void moveToTrash();
+
+    /**
+     * Remove the local copy of the selected Dropbox files (macOS only).
+     **/
+    void makeOnlineOnly();
+
+    /**
+     * Download the selected Dropbox files and keep them on the local disk
+     * (macOS only).
+     **/
+    void makeAvailableOffline();
+
+    /**
+     * Notification that a CloudFileJob is finished: Update the tree and report
+     * any problems.
+     **/
+    void cloudFileJobFinished( QDirStat::CloudFileJob * job,
+			       const QStringList &	pending,
+			       const QStringList &	errors );
 
     /**
      * Open the "Find Files" dialog and display the results.
@@ -409,6 +430,23 @@ protected slots:
 
 
 protected:
+
+    /**
+     * Enable or disable the Dropbox actions depending on the selected items.
+     **/
+    void updateCloudActions( const QDirStat::FileInfoSet & selectedItems, bool reading );
+
+    /**
+     * Start making the selected Dropbox files online-only or available
+     * offline.
+     **/
+    void startCloudFileJob( bool onlineOnly );
+
+    /**
+     * Refresh the parent directories of all files in 'paths' in the tree. If
+     * the tree is busy, wait until it is finished.
+     **/
+    void refreshParents( const QStringList & paths );
 
     // Platform-specific main window UI setup for MacOS X etc.
 

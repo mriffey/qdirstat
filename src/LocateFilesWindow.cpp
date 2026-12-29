@@ -206,7 +206,9 @@ void LocateFilesWindow::itemContextMenu( const QPoint & pos )
 {
     QMenu menu;
     QStringList actions;
-    actions << "actionMoveToTrash";
+    actions << "actionMoveToTrash"
+            << "actionMakeOnlineOnly"           // only for Dropbox files on macOS
+            << "actionMakeAvailableOffline";    // only for Dropbox files on macOS
 
     ActionManager::instance()->addEnabledActions( &menu, actions );
 

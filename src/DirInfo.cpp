@@ -101,6 +101,8 @@ void DirInfo::init()
     _totalItems		 = 0;
     _totalSubDirs	 = 0;
     _totalFiles		 = 0;
+    _totalOnlineOnlyFiles   = 0;
+    _totalLocalContentFiles = 0;
     _totalIgnoredItems	 = 0;
     _totalUnignoredItems = 0;
     _directChildrenCount = 0;
@@ -248,6 +250,8 @@ void DirInfo::recalc()
     _totalItems		 = 0;
     _totalSubDirs	 = 0;
     _totalFiles		 = 0;
+    _totalOnlineOnlyFiles   = 0;
+    _totalLocalContentFiles = 0;
     _totalIgnoredItems	 = 0;
     _totalUnignoredItems = 0;
     _directChildrenCount = 0;
@@ -267,6 +271,8 @@ void DirInfo::recalc()
 	_totalSubDirs	     += (*it)->totalSubDirs();
 	_errSubDirCount	     += (*it)->errSubDirCount();
 	_totalFiles	     += (*it)->totalFiles();
+	_totalOnlineOnlyFiles	+= (*it)->totalOnlineOnlyFiles();
+	_totalLocalContentFiles += (*it)->totalLocalContentFiles();
 	_totalIgnoredItems   += (*it)->totalIgnoredItems();
 	_totalUnignoredItems += (*it)->totalUnignoredItems();
 
@@ -279,7 +285,14 @@ void DirInfo::recalc()
 	}
 
 	if ( (*it)->isFile() )
+	{
 	    _totalFiles++;
+
+	    if ( (*it)->isOnlineOnly() )
+		_totalOnlineOnlyFiles++;
+	    else if ( (*it)->hasLocalContent() )
+		_totalLocalContentFiles++;
+	}
 
 	if ( ! (*it)->isDir() )
 	{
@@ -375,6 +388,30 @@ int DirInfo::totalFiles()
 	recalc();
 
     return _totalFiles;
+}
+
+
+int DirInfo::totalOnlineOnlyFiles()
+{
+    if ( _summaryDirty )
+	recalc();
+
+    return _totalOnlineOnlyFiles;
+}
+
+
+int DirInfo::totalLocalContentFiles()
+{
+    if ( _summaryDirty )
+	recalc();
+
+    return _totalLocalContentFiles;
+}
+
+
+bool DirInfo::isOnlineOnly()
+{
+    return totalOnlineOnlyFiles() > 0 && totalLocalContentFiles() == 0;
 }
 
 
@@ -613,7 +650,14 @@ void DirInfo::childAdded( FileInfo * newChild )
 		_totalSubDirs++;
 
 	    if ( newChild->isFile() )
+	    {
 		_totalFiles++;
+
+		if ( newChild->isOnlineOnly() )
+		    _totalOnlineOnlyFiles++;
+		else if ( newChild->hasLocalContent() )
+		    _totalLocalContentFiles++;
+	    }
 
 	    if ( newChild->mtime() > _latestMtime )
 		_latestMtime = newChild->mtime();

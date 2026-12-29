@@ -32,7 +32,8 @@ namespace QDirStat
 
     enum CustomRoles
     {
-	RawDataRole = Qt::UserRole
+	RawDataRole = Qt::UserRole,
+	OnlineOnlyRole			// bool: content only in cloud storage?
     };
 
 
