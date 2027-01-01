@@ -794,6 +794,7 @@ void TreemapTile::contextMenuEvent( QGraphicsSceneContextMenuEvent * event )
     actions << "actionGoUp"
             << "actionGoToToplevel"
             << "---"
+            << "actionCopyPathToClipboard"
             << "actionMoveToTrash"
         ;
 
