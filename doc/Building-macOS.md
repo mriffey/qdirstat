@@ -6,7 +6,8 @@
     macos/build.sh
     open src/QDirStat.app
 
-Use `macos/build.sh clean` to build everything from scratch.
+Use `macos/build.sh clean` to build everything from scratch. This is done
+automatically after an Xcode update with a new macOS SDK.
 
 The result in `src/` uses the Qt libraries from Homebrew, so it works only on this
 machine. Its bundle ID is
