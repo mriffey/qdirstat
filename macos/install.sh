@@ -15,8 +15,16 @@ cd "$(dirname "$0")/.."
 target_dir="${1:-/Applications}"
 target="$target_dir/QDirStat.app"
 stage="$(mktemp -d)"
-trap 'rm -rf "$stage"' EXIT
 app="$stage/QDirStat.app"
+lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+
+cleanup()
+{
+    "$lsregister" -u "$app" >/dev/null 2>&1 || true
+    rm -rf "$stage"
+}
+
+trap cleanup EXIT
 
 if [ ! -d src/QDirStat.app ]; then
     echo "Not built yet. Run:  macos/build.sh" >&2
@@ -103,5 +111,11 @@ fi
 
 ditto "$app" "$target"
 codesign --verify --deep --strict "$target"
+
+# Remove the build copy: macOS lists each app it finds, so there would be two
+# QDirStat apps. macos/build.sh creates it again.
+
+"$lsregister" -u "$PWD/src/QDirStat.app" >/dev/null 2>&1 || true
+rm -rf src/QDirStat.app
 
 echo "Installed: $target"

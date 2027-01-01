@@ -30,6 +30,9 @@ This makes a self-contained copy with all Qt libraries in `/Applications`, so a
 later `brew upgrade` can't break it. It works only on this CPU type. An existing
 QDirStat.app there is moved to the trash.
 
+This also removes the build copy in `src/`; otherwise macOS would list two
+QDirStat apps. `macos/build.sh` creates it again.
+
 
 ## Release build
 
