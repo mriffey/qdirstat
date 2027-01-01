@@ -518,6 +518,9 @@ namespace QDirStat
 	 * activate itself as soon as there are no more user events to
 	 * process. Call this only once directly after inserting a read job
 	 * into the job queue.
+	 *
+	 * This reads as many jobs as possible in a short time slice, but at
+	 * least one.
 	 **/
 	void timeSlicedRead();
 

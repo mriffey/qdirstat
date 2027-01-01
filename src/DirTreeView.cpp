@@ -24,6 +24,8 @@
 #include "Exception.h"
 #include "Logger.h"
 
+#define COLUMN_WIDTHS_UPDATE_MILLISEC	500
+
 using namespace QDirStat;
 
 
@@ -55,12 +57,51 @@ DirTreeView::DirTreeView( QWidget * parent ):
 
     connect( this , SIGNAL( customContextMenuRequested( const QPoint & ) ),
 	     this,  SLOT  ( contextMenu		      ( const QPoint & ) ) );
+
+    _columnWidthsTimer.setSingleShot( true );
+    _columnWidthsTimer.setInterval( COLUMN_WIDTHS_UPDATE_MILLISEC );
+
+    connect( &_columnWidthsTimer, SIGNAL( timeout()	       ),
+	     this,		  SLOT	( updateColumnWidths() ) );
 }
 
 
 DirTreeView::~DirTreeView()
 {
     delete _headerTweaker;
+}
+
+
+void DirTreeView::dataChanged( const QModelIndex &  topLeft,
+			       const QModelIndex &  bottomRight,
+			       const QVector<int> & roles )
+{
+    Q_UNUSED( topLeft );
+    Q_UNUSED( bottomRight );
+    Q_UNUSED( roles );
+
+    // All rows have the same height, so there is no need to check that here.
+
+    viewport()->update();
+
+    // Don't restart the timer if it is already active: Otherwise, there would
+    // be no update at all as long as there are more changes.
+
+    if ( ! _columnWidthsTimer.isActive() )
+	_columnWidthsTimer.start();
+}
+
+
+void DirTreeView::updateColumnWidths()
+{
+    if ( ! model() || model()->rowCount() == 0 )
+	return;
+
+    // The original method does this for all visible rows, no matter what
+    // indexes it gets.
+
+    QTreeView::dataChanged( model()->index( 0, 0 ),
+			    model()->index( 0, model()->columnCount() - 1 ) );
 }
 
 
@@ -106,6 +147,7 @@ void DirTreeView::actionContextMenu( const QPoint & pos, FileInfo * item )
     actions << "actionGoUp"
             << "actionGoToToplevel"
             << "---"
+            << "actionCopyPathToClipboard"
             << "actionMoveToTrash"
         ;
 

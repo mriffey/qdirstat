@@ -11,6 +11,7 @@
 #include <fcntl.h>	// AT_ constants (fstatat() flags)
 #include <unistd.h>     // R_OK, X_OK
 
+#include <QElapsedTimer>
 #include <QMutableListIterator>
 #include <QMultiMap>
 
@@ -24,6 +25,10 @@
 
 #define DONT_TRUST_NTFS_HARD_LINKS      1
 #define VERBOSE_NTFS_HARD_LINKS         0
+
+// How long to read before the event loop gets control again. This should be
+// short enough to keep the user interface responsive.
+#define READ_TIME_SLICE_MILLISEC        30
 
 using namespace QDirStat;
 
@@ -867,7 +872,16 @@ void DirReadJobQueue::timeSlicedRead()
     if ( _queue.isEmpty() )
 	_timer.stop();
     else
-	_queue.first()->read();
+    {
+	// Going back to the event loop after each single directory is expensive
+	// because it might redraw the widgets every time.
+
+	QElapsedTimer slice;
+	slice.start();
+
+	while ( ! _queue.isEmpty() && slice.elapsed() < READ_TIME_SLICE_MILLISEC )
+	    _queue.first()->read();
+    }
 }
 
 

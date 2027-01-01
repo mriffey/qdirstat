@@ -10,6 +10,7 @@
 #define DirTreeView_h
 
 
+#include <QTimer>
 #include <QTreeView>
 
 class QAction;
@@ -106,8 +107,29 @@ namespace QDirStat
 	 **/
 	void contextMenu( const QPoint & pos );
 
+	/**
+	 * Update the column widths after one or more calls to dataChanged().
+	 **/
+	void updateColumnWidths();
+
 
     protected:
+
+	/**
+	 * Notification from the model that data have changed.
+	 *
+	 * While reading a directory tree, the model sends this for a large
+	 * number of directories. For each one, QTreeView would check the texts
+	 * in all visible rows to calculate the widths of all auto-size columns,
+	 * which takes much longer than reading the directories. So this only
+	 * redraws the widget and updates the column widths later just once for
+	 * many changes.
+	 *
+	 * Reimplemented from QTreeView.
+	 **/
+	virtual void dataChanged( const QModelIndex &  topLeft,
+				  const QModelIndex &  bottomRight,
+				  const QVector<int> & roles = QVector<int>() ) Q_DECL_OVERRIDE;
 
 	/**
 	 * Post the common context menu with actions (cleanup and other) for
@@ -157,6 +179,7 @@ namespace QDirStat
         NameColDelegate *           _nameColDelegate;
 	HeaderTweaker *             _headerTweaker;
 	CleanupCollection *         _cleanupCollection;
+	QTimer                      _columnWidthsTimer;
 
     };	// class DirTreeView
 
